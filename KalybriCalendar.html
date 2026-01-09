@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kalybrì Training Scheduler</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          boxShadow: { soft: "0 10px 30px rgba(0,0,0,.08)" }
+        }
+      }
+    }
+  </script>
+</head>
+
+<body class="bg-slate-50 text-slate-900">
+  <div id="app" class="min-h-screen">
+    <!-- Header -->
+    <header class="sticky top-0 z-30 backdrop-blur bg-white/85 border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="flex flex-col gap-3 lg:gap-4">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="h-10 w-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-soft">
+                <i data-lucide="calendar-check" class="h-5 w-5"></i>
+              </div>
+              <div>
+                <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Kalybrì Training Scheduler</h1>
+                <p class="text-sm text-slate-600">Pianifica corsi, gestisci edizioni, esporta/importa CSV, tutto in locale.</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap justify-end">
+              <div class="inline-flex rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                <button id="btnViewSwimlane" class="px-3 py-2 text-sm font-medium hover:bg-slate-50 focus:outline-none">
+                  Swimlane
+                </button>
+                <button id="btnViewCalendar" class="px-3 py-2 text-sm font-medium hover:bg-slate-50 focus:outline-none border-l border-slate-200">
+                  Calendario
+                </button>
+              </div>
+
+              <button id="btnExport" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-soft hover:bg-slate-800">
+                <i data-lucide="download" class="h-4 w-4"></i>
+                Export CSV
+              </button>
+
+              <button id="btnImport" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm font-medium shadow-sm hover:bg-slate-50">
+                <i data-lucide="upload" class="h-4 w-4"></i>
+                Import CSV
+              </button>
+
+              <button id="btnReset" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 text-sm font-medium shadow-sm hover:bg-rose-50">
+                <i data-lucide="trash-2" class="h-4 w-4"></i>
+                Reset
+              </button>
+
+              <input id="fileImport" type="file" accept=".csv,text/csv" class="hidden" />
+            </div>
+          </div>
+
+          <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+            <div class="flex-1">
+              <label class="sr-only" for="searchInput">Cerca</label>
+              <div class="relative">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-500">
+                  <i data-lucide="search" class="h-4 w-4"></i>
+                </div>
+                <input id="searchInput" type="text"
+                  class="w-full pl-10 pr-3 py-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 outline-none"
+                  placeholder="Cerca per titolo o linea (es. Digital, Business)..." />
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-500">Dati salvati in</span>
+              <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full bg-slate-900 text-white">
+                <i data-lucide="hard-drive" class="h-3.5 w-3.5"></i>
+                localStorage
+              </span>
+            </div>
+          </div>
+
+          <!-- Toast -->
+          <div id="toast" class="hidden rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-soft">
+            <div class="flex items-start gap-3">
+              <div id="toastIcon" class="mt-0.5 text-slate-700">
+                <i data-lucide="info" class="h-4 w-4"></i>
+              </div>
+              <div class="flex-1">
+                <p id="toastText" class="text-sm text-slate-800"></p>
+              </div>
+              <button id="toastClose" class="text-slate-500 hover:text-slate-900">
+                <i data-lucide="x" class="h-4 w-4"></i>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </header>
+
+    <!-- Main -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <!-- Form (always visible) -->
+      <section class="rounded-3xl border border-slate-200 bg-white shadow-soft overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 border-b border-slate-200">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-semibold tracking-tight">Nuovo corso / nuova edizione</h2>
+              <p class="text-sm text-slate-600">Quick entry: dopo il salvataggio le date si azzerano e il focus va su “Data Inizio”.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs text-slate-500">
+              <i data-lucide="sparkles" class="h-4 w-4"></i>
+              <span>AI (Gemini) opzionale</span>
+            </div>
+          </div>
+        </div>
+
+        <form id="courseForm" class="px-5 sm:px-6 py-5">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div class="md:col-span-6">
+              <label class="block text-sm font-medium text-slate-700">Titolo</label>
+              <input id="title" type="text" required
+                class="mt-1 w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 outline-none"
+                placeholder="Es. Kubernetes in presenza (6 giorni)" />
+            </div>
+
+            <div class="md:col-span-3">
+              <label class="block text-sm font-medium text-slate-700">Linea formativa</label>
+              <select id="line" required
+                class="mt-1 w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 outline-none">
+              </select>
+            </div>
+
+            <div class="md:col-span-3 grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Durata (h)</label>
+                <input id="duration" type="number" min="0" step="0.5" required
+                  class="mt-1 w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 outline-none"
+                  placeholder="Es. 18" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Ricavo (€)</label>
+                <input id="revenue" type="number" min="0" step="0.01" required
+                  class="mt-1 w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 outline-none"
+                  placeholder="Es. 1250" />
+              </div>
+            </div>
+
+            <div class="md:col-span-12">
+              <div class="flex items-center justify-between gap-3">
+                <label class="block text-sm font-medium text-slate-700">Descrizione</label>
+                <button id="btnAI" type="button"
+                  class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-soft hover:bg-slate-800">
+                  <i data-lucide="sparkles" class="h-4 w-4"></i>
+                  Genera Dettagli AI ✨
+                </button>
+              </div>
+              <textarea id="description" rows="3"
+                class="mt-1 w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 outline-none"
+                placeholder="Descrizione breve del corso..."></textarea>
+              <p class="mt-2 text-xs text-slate-500">
+                Nota: inserisci la tua API key in <code class="px-1 py-0.5 rounded bg-slate-100">const API_KEY</code> nel codice.
+              </p>
+            </div>
+
+            <div class="md:col-span-6 grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Data Inizio</label>
+                <input id="date" type="date" required
+                  class="mt-1 w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 outline-none" />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-slate-700">Data Fine</label>
+                <input id="endDate" type="date" required
+                  class="mt-1 w-full px-3 py-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm focus:ring-2 focus:ring-slate-900/10 focus:border-slate-300 outline-none" />
+              </div>
+            </div>
+
+            <div class="md:col-span-6 flex items-end justify-between gap-3">
+              <div class="text-xs text-slate-500">
+			  <!--
+                <div class="flex items-center gap-2">
+                  <i data-lucide="shield" class="h-4 w-4"></i>
+                  <span>Import CSV robusto (date IT), export per Excel IT (;, GG/MM/AAAA, virgola decimale)</span>
+                </div>
+				-->
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="reset"
+                  class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm font-medium shadow-sm hover:bg-slate-50">
+                  <i data-lucide="rotate-ccw" class="h-4 w-4"></i>
+                  Pulisci form
+                </button>
+                <button type="submit"
+                  class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold shadow-soft hover:bg-emerald-700">
+                  <i data-lucide="plus" class="h-4 w-4"></i>
+                  Salva corso
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </form>
+      </section>
+
+      <!-- Views -->
+      <section class="mt-6">
+        <!-- Swimlane -->
+        <div id="viewSwimlane" class="hidden">
+          <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="rounded-3xl border border-slate-200 bg-white shadow-soft px-5 py-4 flex-1">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <p class="text-sm text-slate-600">Totale ricavi (corsi filtrati)</p>
+                  <p id="totalRevenueAll" class="text-2xl font-semibold tracking-tight">€ 0</p>
+                </div>
+                <div class="text-slate-500">
+                  <i data-lucide="wallet" class="h-6 w-6"></i>
+                </div>
+              </div>
+              <p id="filteredHint" class="mt-2 text-xs text-slate-500"></p>
+            </div>
+          </div>
+
+          <div id="swimlaneGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"></div>
+        </div>
+
+        <!-- Calendar -->
+        <div id="viewCalendar" class="hidden">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-semibold tracking-tight">Calendario (prossimi 12 mesi)</h3>
+              <p class="text-sm text-slate-600">I corsi sono raggruppati per mese (in base alla data di inizio).</p>
+            </div>
+            <div class="text-xs text-slate-500 flex items-center gap-2">
+              <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-slate-200 shadow-sm">
+                <span class="h-2 w-2 rounded-full bg-slate-900"></span>
+                evidenziati = match ricerca
+              </span>
+            </div>
+          </div>
+
+          <div id="calendarGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Reset Modal -->
+    <div id="modalOverlay" class="hidden fixed inset-0 z-50">
+      <div class="absolute inset-0 bg-slate-900/50"></div>
+      <div class="relative min-h-full flex items-center justify-center p-4">
+        <div class="w-full max-w-md rounded-3xl bg-white shadow-soft border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <div class="h-9 w-9 rounded-2xl bg-rose-50 text-rose-700 flex items-center justify-center">
+                <i data-lucide="alert-triangle" class="h-5 w-5"></i>
+              </div>
+              <div>
+                <h4 class="font-semibold">Conferma reset</h4>
+                <p class="text-sm text-slate-600">Questa azione cancellerà tutti i corsi salvati nel browser.</p>
+              </div>
+            </div>
+            <button id="modalClose" class="text-slate-500 hover:text-slate-900">
+              <i data-lucide="x" class="h-5 w-5"></i>
+            </button>
+          </div>
+          <div class="px-5 py-4">
+            <p class="text-sm text-slate-700">
+              Sei sicuro? Non è possibile annullare. (Suggerimento: fai prima un <strong>Export CSV</strong>.)
+            </p>
+          </div>
+          <div class="px-5 py-4 border-t border-slate-200 flex items-center justify-end gap-2">
+            <button id="modalCancel" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm font-medium hover:bg-slate-50">
+              Annulla
+            </button>
+            <button id="modalConfirm" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700">
+              Sì, cancella tutto
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    /***********************
+     * Kalybrì Training Scheduler
+     * Single-file SPA (Tailwind + Vanilla JS + localStorage)
+     ***********************/
+
+    // --- Gemini API ---
+    const API_KEY = ""; // <-- incolla qui la tua API key (Google AI Studio / Gemini)
+    const GEMINI_MODEL = "gemini-2.5-flash";
+
+    // --- Storage ---
+    const STORAGE_KEY = "kalybri_training_scheduler_courses_v1";
+    const STORAGE_VIEW_KEY = "kalybri_training_scheduler_view_v1";
+
+    // --- Lines (hardcoded) ---
+    const LINES = [
+      { key: "Business", label: "Business", theme: { ring: "ring-blue-300", bg: "bg-blue-50", text: "text-blue-800", dot: "bg-blue-600", border: "border-blue-200" } },
+      { key: "Digital", label: "Digital", theme: { ring: "ring-violet-300", bg: "bg-violet-50", text: "text-violet-800", dot: "bg-violet-600", border: "border-violet-200" } },
+      { key: "Public Sector", label: "Public Sector", theme: { ring: "ring-amber-300", bg: "bg-amber-50", text: "text-amber-900", dot: "bg-amber-500", border: "border-amber-200" } },
+      { key: "English", label: "English", theme: { ring: "ring-emerald-300", bg: "bg-emerald-50", text: "text-emerald-900", dot: "bg-emerald-600", border: "border-emerald-200" } },
+    ];
+
+    // --- State ---
+    const state = {
+      courses: [],
+      view: "swimlane",
+      search: ""
+    };
+
+    // --- DOM ---
+    const el = {
+      btnViewSwimlane: document.getElementById("btnViewSwimlane"),
+      btnViewCalendar: document.getElementById("btnViewCalendar"),
+      viewSwimlane: document.getElementById("viewSwimlane"),
+      viewCalendar: document.getElementById("viewCalendar"),
+      searchInput: document.getElementById("searchInput"),
+      btnExport: document.getElementById("btnExport"),
+      btnImport: document.getElementById("btnImport"),
+      fileImport: document.getElementById("fileImport"),
+      btnReset: document.getElementById("btnReset"),
+      modalOverlay: document.getElementById("modalOverlay"),
+      modalClose: document.getElementById("modalClose"),
+      modalCancel: document.getElementById("modalCancel"),
+      modalConfirm: document.getElementById("modalConfirm"),
+      swimlaneGrid: document.getElementById("swimlaneGrid"),
+      calendarGrid: document.getElementById("calendarGrid"),
+      totalRevenueAll: document.getElementById("totalRevenueAll"),
+      filteredHint: document.getElementById("filteredHint"),
+      courseForm: document.getElementById("courseForm"),
+      title: document.getElementById("title"),
+      description: document.getElementById("description"),
+      line: document.getElementById("line"),
+      duration: document.getElementById("duration"),
+      revenue: document.getElementById("revenue"),
+      date: document.getElementById("date"),
+      endDate: document.getElementById("endDate"),
+      btnAI: document.getElementById("btnAI"),
+      toast: document.getElementById("toast"),
+      toastText: document.getElementById("toastText"),
+      toastClose: document.getElementById("toastClose"),
+      toastIcon: document.getElementById("toastIcon")
+    };
+
+    // --- Utils ---
+    const nfEUR0to2 = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const nfEUR2 = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const dfIT = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+    const dfITShort = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "2-digit" });
+    const mfIT = new Intl.DateTimeFormat("it-IT", { month: "long" });
+
+    function formatEUR(n) {
+      if (!Number.isFinite(n)) return "€ 0";
+      return Number.isInteger(n) ? nfEUR0to2.format(n) : nfEUR2.format(n);
+    }
+    function formatDateIT(iso) {
+      if (!iso) return "";
+      const d = new Date(iso + "T00:00:00");
+      if (Number.isNaN(d.getTime())) return "";
+      return dfIT.format(d);
+    }
+    function formatDateITShort(iso) {
+      if (!iso) return "";
+      const d = new Date(iso + "T00:00:00");
+      if (Number.isNaN(d.getTime())) return "";
+      return dfITShort.format(d);
+    }
+    function clampString(s, max = 4000) {
+      if (typeof s !== "string") return "";
+      return s.length > max ? s.slice(0, max) : s;
+    }
+    function uuid() {
+      if (crypto && crypto.randomUUID) return crypto.randomUUID();
+      // fallback: not cryptographically strong but ok for local app
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
+        const r = Math.random() * 16 | 0;
+        const v = c === "x" ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
+      });
+    }
+    function normalizeLine(v) {
+      const s = (v || "").toString().trim().toLowerCase();
+      const map = new Map(LINES.map(l => [l.key.toLowerCase(), l.key]));
+      if (map.has(s)) return map.get(s);
+      // allow variants
+      if (s.includes("public")) return "Public Sector";
+      if (s.includes("sector")) return "Public Sector";
+      if (s.includes("digit")) return "Digital";
+      if (s.includes("busin")) return "Business";
+      if (s.includes("eng")) return "English";
+      // fallback: try title case-ish
+      const guess = (v || "").toString().trim();
+      return LINES.some(l => l.key === guess) ? guess : "Business";
+    }
+
+    function showToast(message, type = "info") {
+      el.toastText.textContent = message;
+      el.toast.classList.remove("hidden");
+
+      const iconMap = {
+        info: "info",
+        ok: "check-circle",
+        warn: "alert-triangle",
+        err: "x-circle"
+      };
+      const icon = iconMap[type] || "info";
+      el.toastIcon.innerHTML = `<i data-lucide="${icon}" class="h-4 w-4"></i>`;
+      try { lucide.createIcons(); } catch (_) {}
+    }
+    function hideToast() {
+      el.toast.classList.add("hidden");
+      el.toastText.textContent = "";
+    }
+
+    // --- CSV helpers (Italian Excel) ---
+    function toItalianNumberString(n, fixed = null) {
+      if (!Number.isFinite(n)) return "";
+      const value = (fixed != null) ? n.toFixed(fixed) : String(n);
+      // ensure decimal comma, remove thousands dots from JS formatting
+      return value.replace(".", ",");
+    }
+    function isoToIT(iso) {
+      // ISO YYYY-MM-DD -> DD/MM/YYYY
+      if (!iso || typeof iso !== "string") return "";
+      const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return "";
+      return `${m[3]}/${m[2]}/${m[1]}`;
+    }
+    function parseItalianDateToISO(s) {
+      // supports: DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD, YYYY/MM/DD
+      if (!s) return null;
+      const raw = String(s).trim();
+      if (!raw) return null;
+
+      // ISO
+      let m = raw.match(/^(\d{4})[-\/](\d{2})[-\/](\d{2})$/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+
+      // IT
+      m = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) {
+        const dd = String(m[1]).padStart(2, "0");
+        const mm = String(m[2]).padStart(2, "0");
+        const yyyy = m[3];
+        return `${yyyy}-${mm}-${dd}`;
+      }
+
+      return null;
+    }
+    function parseItalianNumber(s) {
+      // supports: "1.000,50" or "1000,50" or "1000.50" or "1000"
+      if (s == null) return NaN;
+      const raw = String(s).trim();
+      if (!raw) return NaN;
+
+      // remove spaces and € sign
+      let x = raw.replace(/\s/g, "").replace(/€/g, "");
+
+      // If contains both '.' and ',' assume '.' thousands and ',' decimals
+      if (x.includes(".") && x.includes(",")) {
+        x = x.replace(/\./g, "").replace(",", ".");
+      } else if (x.includes(",") && !x.includes(".")) {
+        x = x.replace(",", ".");
+      }
+      // else: already dot decimal or integer
+      const n = Number.parseFloat(x);
+      return Number.isFinite(n) ? n : NaN;
+    }
+    function escapeCSVField(value, delimiter = ";") {
+      const s = (value == null) ? "" : String(value);
+      const mustQuote = s.includes(delimiter) || s.includes("\n") || s.includes("\r") || s.includes('"');
+      if (!mustQuote) return s;
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+    function detectDelimiter(text) {
+      // simple heuristic: count ; vs ,
+      const firstLines = text.split(/\r?\n/).slice(0, 3).join("\n");
+      const semi = (firstLines.match(/;/g) || []).length;
+      const comma = (firstLines.match(/,/g) || []).length;
+      return semi >= comma ? ";" : ",";
+    }
+    function parseDelimited(text, delimiter) {
+      // robust-ish CSV/DSV parser with quotes
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (c === '"' && next === '"') { field += '"'; i++; continue; }
+          if (c === '"') { inQuotes = false; continue; }
+          field += c;
+          continue;
+        }
+
+        if (c === '"') { inQuotes = true; continue; }
+        if (c === delimiter) { row.push(field); field = ""; continue; }
+        if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; continue; }
+        if (c === "\r") { /* ignore */ continue; }
+
+        field += c;
+      }
+      row.push(field);
+      rows.push(row);
+
+      // trim trailing empty rows
+      while (rows.length && rows[rows.length - 1].every(v => String(v || "").trim() === "")) rows.pop();
+      return rows;
+    }
+
+    // --- Persistence ---
+    function loadCourses() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .map(c => sanitizeCourse(c))
+          .filter(Boolean);
+      } catch {
+        return [];
+      }
+    }
+    function saveCourses() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.courses));
+    }
+    function loadView() {
+      const v = localStorage.getItem(STORAGE_VIEW_KEY);
+      return (v === "calendar" || v === "swimlane") ? v : "swimlane";
+    }
+    function saveView() {
+      localStorage.setItem(STORAGE_VIEW_KEY, state.view);
+    }
+
+    function sanitizeCourse(obj) {
+      if (!obj || typeof obj !== "object") return null;
+      const id = (obj.id && String(obj.id).trim()) ? String(obj.id).trim() : uuid();
+      const title = clampString(obj.title || "").trim();
+      const description = clampString(obj.description || "");
+      const line = normalizeLine(obj.line);
+      const date = parseItalianDateToISO(obj.date) || (String(obj.date || "").match(/^\d{4}-\d{2}-\d{2}$/) ? obj.date : null);
+      const endDate = parseItalianDateToISO(obj.endDate) || (String(obj.endDate || "").match(/^\d{4}-\d{2}-\d{2}$/) ? obj.endDate : null);
+      const duration = Number.isFinite(Number(obj.duration)) ? Number(obj.duration) : parseItalianNumber(obj.duration);
+      const revenue = Number.isFinite(Number(obj.revenue)) ? Number(obj.revenue) : parseItalianNumber(obj.revenue);
+
+      if (!title || !date || !endDate || !Number.isFinite(duration) || !Number.isFinite(revenue)) return null;
+      if (endDate < date) return null;
+
+      return { id, title, description, line, date, endDate, duration, revenue };
+    }
+
+    // --- Filtering ---
+    function matchesSearch(course, query) {
+      const q = (query || "").trim().toLowerCase();
+      if (!q) return true;
+      const inTitle = (course.title || "").toLowerCase().includes(q);
+      const inLine = (course.line || "").toLowerCase().includes(q);
+      return inTitle || inLine;
+    }
+    function getFilteredCourses() {
+      const q = state.search;
+      return state.courses.filter(c => matchesSearch(c, q));
+    }
+
+    // --- Rendering ---
+    function setView(view) {
+      state.view = view;
+      saveView();
+
+      const activeBtn = "bg-slate-900 text-white";
+      const inactiveBtn = "bg-white text-slate-800";
+      const baseBtn = "px-3 py-2 text-sm font-medium hover:bg-slate-50 focus:outline-none";
+
+      el.btnViewSwimlane.className = baseBtn + " " + (view === "swimlane" ? activeBtn : inactiveBtn);
+      el.btnViewCalendar.className = baseBtn + " border-l border-slate-200 " + (view === "calendar" ? activeBtn : inactiveBtn);
+
+      el.viewSwimlane.classList.toggle("hidden", view !== "swimlane");
+      el.viewCalendar.classList.toggle("hidden", view !== "calendar");
+
+      render();
+    }
+
+    function render() {
+      if (state.view === "swimlane") renderSwimlane();
+      else renderCalendar();
+      try { lucide.createIcons(); } catch (_) {}
+    }
+
+    function renderSwimlane() {
+      const filtered = getFilteredCourses().slice().sort((a, b) => a.date.localeCompare(b.date));
+      const totalAll = filtered.reduce((sum, c) => sum + (Number(c.revenue) || 0), 0);
+      el.totalRevenueAll.textContent = formatEUR(totalAll);
+
+      const q = (state.search || "").trim();
+      const hint = q ? `Filtro attivo: “${q}” — ${filtered.length} corsi mostrati.` : `Nessun filtro — ${filtered.length} corsi totali.`;
+      el.filteredHint.textContent = hint;
+
+      el.swimlaneGrid.innerHTML = "";
+
+      for (const line of LINES) {
+        const list = filtered.filter(c => c.line === line.key).sort((a, b) => a.date.localeCompare(b.date));
+        const total = list.reduce((sum, c) => sum + (Number(c.revenue) || 0), 0);
+
+        const col = document.createElement("div");
+        col.className = `rounded-3xl border ${line.theme.border} bg-white shadow-soft overflow-hidden`;
+
+        col.innerHTML = `
+          <div class="px-5 py-4 border-b ${line.theme.border} ${line.theme.bg}">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="h-2.5 w-2.5 rounded-full ${line.theme.dot}"></span>
+                  <h4 class="font-semibold ${line.theme.text}">${line.label}</h4>
+                </div>
+                <p class="mt-1 text-sm text-slate-700">${formatEUR(total)} <span class="text-slate-500">•</span> ${list.length} edizioni</p>
+              </div>
+              <div class="text-slate-500">
+                <i data-lucide="layers" class="h-5 w-5"></i>
+              </div>
+            </div>
+          </div>
+          <div class="p-4 space-y-3 min-h-[120px]">
+            ${list.length ? "" : `<div class="text-sm text-slate-500 italic">Nessun corso in questa linea.</div>`}
+          </div>
+        `;
+
+        const container = col.querySelector(".space-y-3");
+
+        for (const c of list) {
+          const card = document.createElement("div");
+          card.className = `rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-soft transition`;
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-semibold truncate">${escapeHTML(c.title)}</p>
+                <p class="mt-1 text-sm text-slate-600">
+                  <span class="inline-flex items-center gap-1">
+                    <i data-lucide="calendar" class="h-4 w-4"></i>
+                    ${formatDateITShort(c.date)} → ${formatDateITShort(c.endDate)}
+                  </span>
+                  <span class="mx-2 text-slate-300">|</span>
+                  <span class="inline-flex items-center gap-1">
+                    <i data-lucide="clock" class="h-4 w-4"></i>
+                    ${escapeHTML(String(c.duration))}h
+                  </span>
+                </p>
+                <p class="mt-2 text-sm font-semibold">${formatEUR(Number(c.revenue) || 0)}</p>
+              </div>
+              <button class="btnDelete shrink-0 inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-rose-200 text-rose-700 text-sm font-medium hover:bg-rose-50"
+                data-id="${c.id}">
+                <i data-lucide="trash" class="h-4 w-4"></i>
+                Elimina
+              </button>
+            </div>
+          `;
+          container.appendChild(card);
+        }
+
+        el.swimlaneGrid.appendChild(col);
+      }
+
+      // bind delete
+      document.querySelectorAll(".btnDelete").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-id");
+          deleteCourse(id);
+        });
+      });
+    }
+
+    function renderCalendar() {
+      const filtered = getFilteredCourses().slice().sort((a, b) => a.date.localeCompare(b.date));
+      const q = (state.search || "").trim();
+      el.calendarGrid.innerHTML = "";
+
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      const startMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+      for (let i = 0; i < 12; i++) {
+        const mDate = new Date(startMonth.getFullYear(), startMonth.getMonth() + i, 1);
+        const year = mDate.getFullYear();
+        const month = mDate.getMonth(); // 0-11
+
+        const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+        const monthLabel = `${capitalize(mfIT.format(mDate))} ${year}`;
+
+        const monthCourses = filtered.filter(c => c.date && c.date.startsWith(monthKey));
+
+        const box = document.createElement("div");
+        box.className = "rounded-3xl border border-slate-200 bg-white shadow-soft overflow-hidden";
+        box.innerHTML = `
+          <div class="px-5 py-4 border-b border-slate-200 bg-slate-50">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h4 class="font-semibold">${monthLabel}</h4>
+                <p class="text-sm text-slate-600">${monthCourses.length} corsi</p>
+              </div>
+              <div class="text-slate-500"><i data-lucide="calendar-days" class="h-5 w-5"></i></div>
+            </div>
+          </div>
+          <div class="p-4 space-y-2 min-h-[90px]">
+            ${monthCourses.length ? "" : `<div class="text-sm text-slate-500 italic">Nessun corso questo mese.</div>`}
+          </div>
+        `;
+
+        const list = box.querySelector(".space-y-2");
+        for (const c of monthCourses) {
+          const lineMeta = LINES.find(l => l.key === c.line) || LINES[0];
+          const isMatch = q ? matchesSearch(c, q) : false;
+
+          const item = document.createElement("div");
+          item.className = `rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm ${isMatch ? "ring-2 ring-slate-900/20" : ""}`;
+          item.innerHTML = `
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="h-2.5 w-2.5 rounded-full ${lineMeta.theme.dot}"></span>
+                  <p class="font-semibold truncate">${escapeHTML(c.title)}</p>
+                </div>
+                <p class="mt-1 text-sm text-slate-600">
+                  ${formatDateITShort(c.date)} → ${formatDateITShort(c.endDate)}
+                  <span class="mx-2 text-slate-300">|</span>
+                  ${escapeHTML(c.line)}
+                </p>
+              </div>
+              <button class="btnDeleteCal shrink-0 inline-flex items-center justify-center h-9 w-9 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50"
+                title="Elimina" data-id="${c.id}">
+                <i data-lucide="trash" class="h-4 w-4"></i>
+              </button>
+            </div>
+          `;
+          list.appendChild(item);
+        }
+
+        el.calendarGrid.appendChild(box);
+      }
+
+      document.querySelectorAll(".btnDeleteCal").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-id");
+          deleteCourse(id);
+        });
+      });
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+    function capitalize(s) {
+      if (!s) return "";
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    // --- CRUD ---
+    function addCourse(course) {
+      state.courses.push(course);
+      saveCourses();
+      render();
+    }
+    function deleteCourse(id) {
+      const before = state.courses.length;
+      state.courses = state.courses.filter(c => c.id !== id);
+      if (state.courses.length !== before) {
+        saveCourses();
+        showToast("Corso eliminato.", "ok");
+        render();
+      }
+    }
+    function resetAll() {
+      state.courses = [];
+      saveCourses();
+      showToast("Dati cancellati. localStorage pulito.", "ok");
+      render();
+    }
+
+    // --- Export CSV ---
+    function exportCSV() {
+      const filtered = getFilteredCourses().slice().sort((a, b) => a.date.localeCompare(b.date));
+      if (!filtered.length) {
+        showToast("Nessun corso da esportare (in base al filtro corrente).", "warn");
+        return;
+      }
+
+      const delimiter = ";";
+      const header = ["id", "title", "description", "line", "date", "endDate", "duration", "revenue"].join(delimiter);
+
+      const lines = filtered.map(c => {
+        const row = [
+          c.id,
+          c.title,
+          c.description || "",
+          c.line,
+          isoToIT(c.date),
+          isoToIT(c.endDate),
+          toItalianNumberString(Number(c.duration) || 0, Number.isInteger(Number(c.duration)) ? 0 : 2),
+          toItalianNumberString(Number(c.revenue) || 0, Number.isInteger(Number(c.revenue)) ? 0 : 2),
+        ].map(v => escapeCSVField(v, delimiter));
+
+        return row.join(delimiter);
+      });
+
+      const csv = [header, ...lines].join("\r\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+      const stamp = new Date();
+      const yyyy = stamp.getFullYear();
+      const mm = String(stamp.getMonth() + 1).padStart(2, "0");
+      const dd = String(stamp.getDate()).padStart(2, "0");
+      a.href = url;
+      a.download = `kalybri_training_scheduler_${yyyy}${mm}${dd}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      showToast("Export CSV completato (formato Excel IT).", "ok");
+    }
+
+    // --- Import CSV ---
+    async function importCSVFile(file) {
+      try {
+        const text = await file.text();
+        if (!text.trim()) {
+          showToast("Il file CSV è vuoto.", "warn");
+          return;
+        }
+
+        const delimiter = detectDelimiter(text);
+        const rows = parseDelimited(text, delimiter);
+        if (!rows.length) {
+          showToast("Impossibile leggere il CSV.", "err");
+          return;
+        }
+
+        // header detection
+        const first = rows[0].map(h => String(h || "").trim());
+        const headerLower = first.map(h => h.toLowerCase());
+        const knownHeaders = ["id","title","description","line","date","enddate","duration","revenue",
+          "titolo","descrizione","linea","data inizio","data fine","durata","ricavo","inizio","fine"];
+
+        const hasHeader = headerLower.some(h => knownHeaders.includes(h));
+
+        let dataRows = rows;
+        let headerMap = null;
+
+        if (hasHeader) {
+          headerMap = buildHeaderMap(first);
+          dataRows = rows.slice(1);
+        } else {
+          // assume fixed order: title, description, line, date, endDate, duration, revenue, (optional id last/first not handled)
+          headerMap = {
+            title: 0,
+            description: 1,
+            line: 2,
+            date: 3,
+            endDate: 4,
+            duration: 5,
+            revenue: 6,
+            id: -1
+          };
+        }
+
+        let imported = 0;
+        let skipped = 0;
+        const errors = [];
+
+        for (let r = 0; r < dataRows.length; r++) {
+          const row = dataRows[r];
+          if (!row || row.every(v => String(v || "").trim() === "")) continue;
+
+          const raw = extractByMap(row, headerMap);
+          const candidate = {
+            id: raw.id || uuid(),
+            title: (raw.title || "").trim(),
+            description: raw.description || "",
+            line: normalizeLine(raw.line),
+            date: parseItalianDateToISO(raw.date),
+            endDate: parseItalianDateToISO(raw.endDate),
+            duration: parseItalianNumber(raw.duration),
+            revenue: parseItalianNumber(raw.revenue),
+          };
+
+          const clean = sanitizeCourse(candidate);
+          if (!clean) {
+            skipped++;
+            errors.push(`Riga ${hasHeader ? (r + 2) : (r + 1)}: dati non validi (controlla titolo, date, durata, ricavo).`);
+            continue;
+          }
+
+          // merge strategy: if same id exists, overwrite
+          const idx = state.courses.findIndex(c => c.id === clean.id);
+          if (idx >= 0) state.courses[idx] = clean;
+          else state.courses.push(clean);
+
+          imported++;
+        }
+
+        saveCourses();
+        render();
+
+        if (imported && !skipped) {
+          showToast(`Import completato: ${imported} corsi.`, "ok");
+        } else if (imported && skipped) {
+          showToast(`Import parziale: ${imported} importati, ${skipped} saltati. (Vedi dettagli in console)`, "warn");
+          console.warn("Dettagli righe saltate:", errors);
+        } else {
+          showToast(`Nessun corso importato. ${skipped} righe saltate. (Vedi dettagli in console)`, "err");
+          console.warn("Dettagli righe saltate:", errors);
+        }
+
+      } catch (e) {
+        console.error(e);
+        showToast("Errore durante l'import CSV. File non valido o problema di parsing.", "err");
+      }
+    }
+
+    function buildHeaderMap(headers) {
+      const map = {};
+      const norm = headers.map(h => String(h || "").trim().toLowerCase());
+
+      // accept both EN and IT labels
+      const aliases = {
+        id: ["id"],
+        title: ["title", "titolo"],
+        description: ["description", "descrizione"],
+        line: ["line", "linea"],
+        date: ["date", "data inizio", "inizio", "start", "startdate", "data"],
+        endDate: ["enddate", "end date", "data fine", "fine", "end", "end_date"],
+        duration: ["duration", "durata", "ore", "hours"],
+        revenue: ["revenue", "ricavo", "fatturato", "euro", "€"]
+      };
+
+      for (const [key, keys] of Object.entries(aliases)) {
+        const idx = norm.findIndex(h => keys.includes(h));
+        if (idx >= 0) map[key] = idx;
+      }
+
+      // ensure all keys exist with fallback
+      return {
+        id: map.id ?? -1,
+        title: map.title ?? 0,
+        description: map.description ?? 1,
+        line: map.line ?? 2,
+        date: map.date ?? 3,
+        endDate: map.endDate ?? 4,
+        duration: map.duration ?? 5,
+        revenue: map.revenue ?? 6
+      };
+    }
+
+    function extractByMap(row, m) {
+      const get = (idx) => (idx == null || idx < 0 || idx >= row.length) ? "" : row[idx];
+      return {
+        id: get(m.id),
+        title: get(m.title),
+        description: get(m.description),
+        line: get(m.line),
+        date: get(m.date),
+        endDate: get(m.endDate),
+        duration: get(m.duration),
+        revenue: get(m.revenue),
+      };
+    }
+
+    // --- AI (Gemini) ---
+    async function generateAI() {
+      const userTitle = (el.title.value || "").trim();
+      const userDesc = (el.description.value || "").trim();
+      const userLine = el.line.value;
+
+      if (!API_KEY || !API_KEY.trim()) {
+        showToast("API_KEY vuota: incollala nel codice per usare Gemini.", "warn");
+        return;
+      }
+
+      const systemInstruction = "Agisci come esperto di formazione. Rispondi SOLO con JSON valido, senza testo extra.";
+      const prompt = [
+        "Genera suggerimenti per un corso di formazione.",
+        "Output atteso (JSON): {\"title_suggestion\":\"...\",\"description_draft\":\"...\",\"agenda_topics\":[\"...\", ...]}",
+        "",
+        `Linea formativa: ${userLine || ""}`,
+        `Titolo attuale (se presente): ${userTitle || ""}`,
+        `Descrizione attuale (se presente): ${userDesc || ""}`,
+        "",
+        "Requisiti:",
+        "- title_suggestion: breve, chiaro, professionale",
+        "- description_draft: 3-6 righe, orientata a valore e outcome",
+        "- agenda_topics: 6-10 bullet di argomenti (stringhe)",
+      ].join("\n");
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(API_KEY)}`;
+
+      el.btnAI.disabled = true;
+      el.btnAI.classList.add("opacity-70", "cursor-not-allowed");
+      el.btnAI.innerHTML = `<i data-lucide="loader-2" class="h-4 w-4 animate-spin"></i> Genero...`;
+      try { lucide.createIcons(); } catch (_) {}
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { role: "system", parts: [{ text: systemInstruction }] },
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.6,
+              maxOutputTokens: 500,
+              // best effort: ask for JSON
+              responseMimeType: "application/json"
+            }
+          })
+        });
+
+        if (!res.ok) {
+          const t = await res.text().catch(() => "");
+          throw new Error(`HTTP ${res.status} ${res.statusText}: ${t}`);
+        }
+
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        const json = extractJSON(text);
+
+        if (!json) throw new Error("Risposta AI non in JSON valido.");
+
+        if (json.title_suggestion) el.title.value = String(json.title_suggestion).trim();
+        if (json.description_draft) el.description.value = String(json.description_draft).trim();
+
+        // opzionale: append agenda come elenco sotto la descrizione, se presente
+        if (Array.isArray(json.agenda_topics) && json.agenda_topics.length) {
+          const agenda = json.agenda_topics.map(x => `- ${String(x).trim()}`).join("\n");
+          const base = (el.description.value || "").trim();
+          const merged = base.includes("\n- ") ? base : `${base}\n\nAgenda (bozza):\n${agenda}`;
+          el.description.value = merged.trim();
+        }
+
+        showToast("Suggerimenti AI applicati a titolo e descrizione.", "ok");
+
+      } catch (e) {
+        console.error(e);
+        showToast("Errore AI: controlla API_KEY, rete e quota Gemini.", "err");
+      } finally {
+        el.btnAI.disabled = false;
+        el.btnAI.classList.remove("opacity-70", "cursor-not-allowed");
+        el.btnAI.innerHTML = `<i data-lucide="sparkles" class="h-4 w-4"></i> Genera Dettagli AI ✨`;
+        try { lucide.createIcons(); } catch (_) {}
+      }
+    }
+
+    function extractJSON(text) {
+      if (!text) return null;
+      let t = String(text).trim();
+
+      // strip code fences if present
+      t = t.replace(/^```(?:json)?/i, "").replace(/```$/i, "").trim();
+
+      // if model returned extra text, try to isolate first {...}
+      const start = t.indexOf("{");
+      const end = t.lastIndexOf("}");
+      if (start >= 0 && end > start) t = t.slice(start, end + 1);
+
+      try { return JSON.parse(t); } catch { return null; }
+    }
+
+    // --- Modal ---
+    function openResetModal() {
+      el.modalOverlay.classList.remove("hidden");
+      document.body.classList.add("overflow-hidden");
+      try { lucide.createIcons(); } catch (_) {}
+    }
+    function closeResetModal() {
+      el.modalOverlay.classList.add("hidden");
+      document.body.classList.remove("overflow-hidden");
+    }
+
+    // --- Events ---
+    function init() {
+      // populate select
+      el.line.innerHTML = LINES.map(l => `<option value="${escapeHTML(l.key)}">${escapeHTML(l.label)}</option>`).join("");
+
+      // load state
+      state.courses = loadCourses();
+      state.view = loadView();
+      setView(state.view);
+
+      // search
+      el.searchInput.addEventListener("input", () => {
+        state.search = el.searchInput.value || "";
+        render();
+      });
+
+      // view buttons
+      el.btnViewSwimlane.addEventListener("click", () => setView("swimlane"));
+      el.btnViewCalendar.addEventListener("click", () => setView("calendar"));
+
+      // export/import/reset
+      el.btnExport.addEventListener("click", exportCSV);
+
+      el.btnImport.addEventListener("click", () => el.fileImport.click());
+      el.fileImport.addEventListener("change", async () => {
+        const file = el.fileImport.files?.[0];
+        el.fileImport.value = "";
+        if (!file) return;
+        await importCSVFile(file);
+      });
+
+      el.btnReset.addEventListener("click", openResetModal);
+      el.modalClose.addEventListener("click", closeResetModal);
+      el.modalCancel.addEventListener("click", closeResetModal);
+      el.modalOverlay.addEventListener("click", (e) => {
+        if (e.target === el.modalOverlay) closeResetModal();
+      });
+      el.modalConfirm.addEventListener("click", () => {
+        closeResetModal();
+        resetAll();
+      });
+
+      // toast close
+      el.toastClose.addEventListener("click", hideToast);
+
+      // form submit
+      el.courseForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        const title = (el.title.value || "").trim();
+        const description = clampString(el.description.value || "");
+        const line = normalizeLine(el.line.value);
+        const duration = Number(el.duration.value);
+        const revenue = Number(el.revenue.value);
+        const date = el.date.value;
+        const endDate = el.endDate.value;
+
+        if (!title) return showToast("Inserisci un titolo.", "warn");
+        if (!date || !endDate) return showToast("Inserisci Data Inizio e Data Fine.", "warn");
+        if (endDate < date) return showToast("La Data Fine non può essere precedente alla Data Inizio.", "warn");
+        if (!Number.isFinite(duration) || duration < 0) return showToast("Durata non valida.", "warn");
+        if (!Number.isFinite(revenue) || revenue < 0) return showToast("Ricavo non valido.", "warn");
+
+        const course = { id: uuid(), title, description, line, date, endDate, duration, revenue };
+        const clean = sanitizeCourse(course);
+        if (!clean) return showToast("Dati corso non validi. Controlla i campi.", "err");
+
+        addCourse(clean);
+        showToast("Corso salvato. Quick entry attivo: inserisci nuove date.", "ok");
+
+        // Quick Entry: keep title/description/line/duration/revenue, clear dates and focus date
+        el.date.value = "";
+        el.endDate.value = "";
+        el.date.focus();
+      });
+
+      // AI
+      el.btnAI.addEventListener("click", generateAI);
+
+      // first icon render
+      try { lucide.createIcons(); } catch (_) {}
+    }
+
+    init();
+  </script>
+</body>
+</html>
